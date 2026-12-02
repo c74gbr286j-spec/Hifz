@@ -1,5 +1,5 @@
 /* HIFZ — service worker : l'application s'ouvre et se consulte même hors connexion. */
-const VERSION = 'hifz-v1';
+const VERSION = 'hifz-v2';
 const SHELL = ['./', './index.html', './core.js', './config.js', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png', './favicon-32.png'];
 // Ressources externes immuables (versions figées) : cache d'abord

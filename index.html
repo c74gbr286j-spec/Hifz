@@ -114,6 +114,36 @@ select,.field{width:100%;min-height:50px;font-size:16px;border:1px solid var(--l
 footer{font-size:13px;color:var(--mute);margin:40px 0 10px}
 footer a{color:inherit}
 [hidden]{display:none!important}
+nav.tabs a .cnt{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:var(--gold);color:#fff;font-size:11px;line-height:18px;vertical-align:1px}
+.hint{font-size:13px;color:var(--mute);margin:4px 0 10px}
+.verses{border-top:1px solid var(--line)}
+.vs{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 34px;gap:10px;align-items:start;padding:10px 4px 10px 6px;border-bottom:1px solid var(--line);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;cursor:default;border-radius:8px;transition:background .2s}
+.vs .q{font-size:23px;color:var(--mute)}
+.vs.mem .q{color:var(--ink)}
+.vs .vn{width:30px;height:30px;margin-top:10px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.vs.mem .vn{border-color:var(--pri);color:var(--pri)}
+.vs.rev .vn{border-color:var(--gold);color:var(--gold);box-shadow:0 0 0 3px color-mix(in srgb,var(--gold) 18%,transparent)}
+.vs .tag{position:absolute;left:6px;bottom:6px;font-size:11px;font-weight:600;color:var(--gold)}
+.vs.press,.vs:focus-visible{background:var(--soft);outline:none}
+.vs.flash{animation:flash 2.2s ease-out}
+@keyframes flash{0%,40%{background:color-mix(in srgb,var(--gold) 22%,transparent)}100%{background:transparent}}
+#vmenu{position:fixed;z-index:60;width:min(300px,calc(100vw - 32px));background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 40px #0004;padding:6px;overflow:hidden}
+#vmenu .mh{padding:10px 12px 8px;font-size:13px;color:var(--mute)}
+#vmenu button{display:flex;width:100%;align-items:center;gap:10px;min-height:46px;padding:0 12px;border:0;background:none;border-radius:10px;font-size:16px;text-align:left;cursor:pointer}
+#vmenu button:hover,#vmenu button:focus-visible{background:var(--soft);outline:none}
+#vmenu button.gold{color:var(--gold);font-weight:600}
+#vmenu button.muted{color:var(--mute)}
+#vmenu .note{padding:4px 12px 8px;margin:0}
+.rv-group h2{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:26px 0 6px}
+.rv-group h2 a{color:inherit;text-decoration:none}
+.rv-group h2 .ar{font-weight:400;font-size:24px;color:var(--pri)}
+.rv{border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:8px 0;background:var(--card)}
+.rv .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rv .top b{color:var(--gold)}
+.rv .top .sp{flex:1}
+.rv .q{font-size:22px}
+.rv .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}.rv .btn{min-height:40px;padding:0 12px;font-size:14px}
+@media(prefers-reduced-motion:reduce){.vs.flash{animation:none}}
 body.auth .fab,body.auth nav.tabs,body.auth #acct{display:none}
 .login{max-width:420px;margin:4vh auto 0}
 .links{display:flex;flex-direction:column;align-items:center;margin-top:10px}
@@ -127,6 +157,7 @@ body.auth .fab,body.auth nav.tabs,body.auth #acct{display:none}
 <nav class="tabs" aria-label="Navigation">
   <a href="#suivi" data-tab="suivi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/></svg>Mon suivi</a>
   <a href="#recherche" data-tab="recherche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>Recherche</a>
+  <a href="#a-revoir" data-tab="a-revoir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3.5h12v17l-6-4-6 4z"/></svg>À revoir<span class="cnt" id="rcount" hidden></span></a>
 </nav>
 <div class="wrap">
   <header class="top"><div class="brand"><b>HIFZ</b><span class="ar">حفظ</span><span class="sync" id="sync"></span></div></header>
@@ -149,6 +180,7 @@ body.auth .fab,body.auth nav.tabs,body.auth #acct{display:none}
   <div class="row"><button type="button" class="btn ghost" id="fcancel">Annuler</button><button type="submit" class="btn pri" id="fsave">Enregistrer</button></div>
 </form></dialog>
 <div class="toast" id="toast" role="status"></div>
+<div id="vmenu" role="menu" hidden></div>
 <script src="config.js"></script>
 <script src="core.js"></script>
 <script>
@@ -189,11 +221,17 @@ quranReady.then(() => route(), () => route());
 
 /* ---------- Compte et sauvegarde (Supabase, table hifz_sourates) ---------- */
 let sb = null, uid = null, dirty = new Set(), flushing = null;
+/* « À revoir » : stocké à part (table hifz_a_revoir), totalement indépendant des plages mémorisées */
+const RT = CFG.REVIEW_TABLE || 'hifz_a_revoir';
+let review = new Set(), rdirty = new Map(), reviewMissing = false; // review : clés "sourate:verset" ; rdirty : clé -> true (ajout) / false (retrait)
+const rkey = (s, v) => s + ':' + v;
+const rsplit = k => k.split(':').map(Number);
+function validKey(k) { const [s, v] = rsplit(k); return !!(S[s - 1] && Number.isInteger(v) && v >= 1 && v <= S[s - 1].v); }
 const LS = () => 'hifz:v1:' + uid;
 function setSync(t) { $('sync').textContent = t; }
-function persistLocal() { try { localStorage.setItem(LS(), JSON.stringify({ state, dirty: [...dirty] })); } catch (e) {} }
+function persistLocal() { try { localStorage.setItem(LS(), JSON.stringify({ state, dirty: [...dirty], review: [...review], rdirty: [...rdirty] })); } catch (e) {} }
 function loadLocal() {
-  try { const x = JSON.parse(localStorage.getItem(LS()) || 'null'); if (x) { state = cleanState(x.state || {}); dirty = new Set((x.dirty || []).map(Number)); } } catch (e) {}
+  try { const x = JSON.parse(localStorage.getItem(LS()) || 'null'); if (x) { state = cleanState(x.state || {}); dirty = new Set((x.dirty || []).map(Number)); review = new Set((x.review || []).filter(validKey)); rdirty = new Map((x.rdirty || []).filter(e => validKey(e[0]))); } } catch (e) {}
 }
 function cleanRanges(n, list) {
   const s = S[n - 1]; if (!s || !Array.isArray(list)) return [];
@@ -208,8 +246,17 @@ async function pull() {
   const remote = {};
   for (const row of data || []) { const r = cleanRanges(+row.sourate, row.plages); if (r.length) remote[+row.sourate] = r; }
   for (const n of dirty) { if (state[n]) remote[n] = state[n]; else delete remote[n]; } // modifications locales non encore envoyées : prioritaires
-  state = remote; persistLocal(); route();
-  setSync(dirty.size ? 'En attente…' : 'Synchronisé');
+  state = remote;
+  const rv = await sb.from(RT).select('sourate,verset');
+  if (rv.error) reviewMissing = true;
+  else {
+    reviewMissing = false;
+    const set = new Set((rv.data || []).map(r => rkey(+r.sourate, +r.verset)).filter(validKey));
+    for (const [k, add] of rdirty) { if (add) set.add(k); else set.delete(k); } // changements locaux non envoyés : prioritaires
+    review = set;
+  }
+  persistLocal(); route();
+  setSync(dirty.size || rdirty.size ? 'En attente…' : 'Synchronisé');
 }
 function flush() {
   if (flushing) return flushing;
@@ -225,8 +272,19 @@ function flush() {
       if (state[n] === ranges) dirty.delete(n); // sinon modifiée entre-temps : on renverra
       persistLocal();
     }
-    if (!dirty.size) setSync(navigator.onLine ? 'Synchronisé' : 'Hors ligne');
-    else if (!navigator.onLine) setSync('Hors ligne · ' + dirty.size + ' en attente');
+    while (sb && uid && navigator.onLine && !dirty.size && rdirty.size) {
+      const [k, add] = rdirty.entries().next().value, [s, v] = rsplit(k);
+      setSync('Enregistrement…');
+      const { error } = add
+        ? await sb.from(RT).upsert({ user_id: uid, sourate: s, verset: v }, { onConflict: 'user_id,sourate,verset', ignoreDuplicates: true })
+        : await sb.from(RT).delete().eq('user_id', uid).eq('sourate', s).eq('verset', v);
+      if (error) { setSync('Non synchronisé'); reviewMissing = /relation|does not exist|schema cache|not find/i.test(error.message || ''); toast(reviewMissing ? 'Table « À revoir » absente dans Supabase' : 'Échec de la synchronisation — vos données restent sur l’appareil'); break; }
+      if (rdirty.get(k) === add) rdirty.delete(k);
+      persistLocal();
+    }
+    const pending = dirty.size + rdirty.size;
+    if (!pending) setSync(navigator.onLine ? 'Synchronisé' : 'Hors ligne');
+    else if (!navigator.onLine) setSync('Hors ligne · ' + pending + ' en attente');
   })().finally(() => { flushing = null; });
   return flushing;
 }
@@ -236,14 +294,22 @@ function saveSurah(n, ranges) {
   dirty.add(n); persistLocal(); route();
   flush();
 }
+function setReview(s, v, on) {
+  const k = rkey(s, v);
+  if (on === review.has(k)) return;
+  if (on) review.add(k); else review.delete(k);
+  rdirty.set(k, on); persistLocal(); updateCount();
+  flush();
+}
+function updateCount() { const c = $('rcount'); c.textContent = review.size; c.hidden = !review.size; }
 window.addEventListener('online', () => flush().then(pull));
-window.addEventListener('offline', () => setSync('Hors ligne' + (dirty.size ? ' · ' + dirty.size + ' en attente' : '')));
+window.addEventListener('offline', () => { const n = dirty.size + rdirty.size; setSync('Hors ligne' + (n ? ' · ' + n + ' en attente' : '')); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && uid) flush().then(pull); });
 
 async function startSession(session) {
   const id = session && session.user ? session.user.id : null;
   if (id === uid) return;
-  uid = id; state = {}; dirty = new Set();
+  uid = id; state = {}; dirty = new Set(); review = new Set(); rdirty = new Map();
   if (!uid) { renderLogin(); return; }
   $('who').textContent = session.user.email || '';
   loadLocal(); route();
@@ -325,9 +391,9 @@ function renderNewPassword() {
   };
 }
 async function logout() {
-  if (dirty.size && !confirmLogout) { confirmLogout = true; toast(dirty.size + ' modification(s) pas encore synchronisée(s) — touchez encore pour confirmer'); setTimeout(() => confirmLogout = false, 4000); return; }
+  if (dirty.size + rdirty.size && !confirmLogout) { confirmLogout = true; toast((dirty.size + rdirty.size) + ' modification(s) pas encore synchronisée(s) — touchez encore pour confirmer'); setTimeout(() => confirmLogout = false, 4000); return; }
   try { localStorage.removeItem(LS()); } catch (e) {}
-  await sb.auth.signOut(); uid = null; state = {}; dirty = new Set(); loginMode = 'login'; history.replaceState(null, '', location.pathname); renderLogin();
+  await sb.auth.signOut(); uid = null; state = {}; dirty = new Set(); review = new Set(); rdirty = new Map(); updateCount(); loginMode = 'login'; history.replaceState(null, '', location.pathname); renderLogin();
 }
 let confirmLogout = false;
 initAuth();
@@ -337,20 +403,34 @@ function route() {
   if (!uid) return;
   document.body.classList.remove('auth');
   const h = location.hash.slice(1) || 'suivi';
-  const m = /^sourate-(\d+)$/.exec(h);
+  const m = /^sourate-(\d+)(?:-(\d+))?$/.exec(h);
+  updateCount(); closeMenu();
   document.querySelectorAll('nav.tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.tab === (m ? 'suivi' : h)));
   if (m && S[+m[1] - 1]) renderSurah(+m[1]);
   else if (h === 'recherche') renderSearch();
+  else if (h === 'a-revoir') renderReview();
   else renderHome();
   document.querySelectorAll('nav.tabs a[aria-current]').forEach(a => a.setAttribute('aria-current', 'page'));
 }
-window.addEventListener('hashchange', () => { route(); window.scrollTo(0, 0); });
+// Aller à un verset précis (#sourate-75-19) : fait une seule fois, quand le texte est affiché
+let pendingVerse = null;
+function takeVerseFromHash() { const m = /^#sourate-(\d+)-(\d+)$/.exec(location.hash); pendingVerse = m ? +m[2] : null; }
+takeVerseFromHash();
+window.addEventListener('hashchange', () => { takeVerseFromHash(); window.scrollTo(0, 0); route(); });
+function focusPendingVerse() {
+  if (!pendingVerse) return;
+  const el = document.getElementById('v-' + pendingVerse); if (!el) return;
+  pendingVerse = null;
+  requestAnimationFrame(() => { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); });
+}
 
+function revCount(n) { let c = 0; for (const k of review) if (k.startsWith(n + ':')) c++; return c; }
 function srow(st) {
+  const rc = revCount(st.n);
   return `<a class="srow" href="#sourate-${st.n}">
     <span class="num">${st.n}</span>
     <span><span class="name">${esc(st.t)}</span>${st.complete ? '<span class="badge">Sourate complète</span>' : ''}<br>
-    <span class="sub">${nf(st.done)} / ${plural(st.v, 'verset')} · ${C.fmtPct(st.pct)}</span></span>
+    <span class="sub">${nf(st.done)} / ${plural(st.v, 'verset')} · ${C.fmtPct(st.pct)}${rc ? ` · <span style="color:var(--gold)">${rc} à revoir</span>` : ''}</span></span>
     <span class="ar">${esc(st.ar)}</span>
     <span class="bar${st.complete ? ' full' : ''}"><u style="width:${st.pct}%"></u></span></a>`;
 }
@@ -397,12 +477,122 @@ function renderSurah(n) {
     ${st.ranges.length ? `<ul class="ranges">${st.ranges.map(([a, b]) => `<li><span>${a === b ? 'Verset ' + a : 'Versets ' + a + ' à ' + b}<small>${plural(b - a + 1, 'verset')}</small></span>
       <button class="btn ghost" type="button" data-edit="${a}-${b}">Modifier</button><button class="btn ghost danger" type="button" data-del="${a}-${b}">Supprimer</button></li>`).join('')}</ul>`
       : '<div class="empty">Aucun passage mémorisé dans cette sourate.</div>'}
-    <div class="row" style="justify-content:flex-start"><button class="btn" type="button" id="addHere">+ Ajouter un passage dans ${esc(st.t)}</button></div>`;
+    <div class="row" style="justify-content:flex-start"><button class="btn" type="button" id="addHere">+ Ajouter un passage dans ${esc(st.t)}</button></div>
+    <h2>Texte de la sourate</h2>
+    <p class="hint">Appui long sur un verset pour le marquer « À revoir ». Sur ordinateur : clic droit, ou touche Entrée.</p>
+    <div id="verses" class="verses"></div>`;
   $('addHere').onclick = () => openForm({ s: n });
+  renderVerses(n, on);
   $('view').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { const [a, z] = b.dataset.edit.split('-').map(Number); openForm({ s: n, a, b: z, edit: [a, z] }); });
   $('view').querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
     if (b.dataset.sure) { const [a, z] = b.dataset.del.split('-').map(Number); saveSurah(n, C.removeRange(state[n] || [], a, z)); toast('Passage supprimé'); return; }
     b.dataset.sure = '1'; b.textContent = 'Confirmer'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Supprimer'; } }, 4000);
+  });
+}
+
+function renderVerses(n, on) {
+  const box = $('verses');
+  if (!quran) { box.innerHTML = `<p class="note">${quran === false ? 'Le texte coranique n’a pas pu être chargé.' : 'Chargement du texte coranique…'}</p>`; return; }
+  const vs = quran[n - 1]; let h = '';
+  for (let k = 1; k <= vs.length; k++) {
+    const rev = review.has(rkey(n, k));
+    h += `<div class="vs${on[k] ? ' mem' : ''}${rev ? ' rev' : ''}" id="v-${k}" data-v="${k}" tabindex="0" role="button" aria-haspopup="menu" aria-label="Verset ${k}${on[k] ? ', mémorisé' : ''}${rev ? ', à revoir' : ''}"><div class="q"></div><span class="vn">${k}</span>${rev ? '<span class="tag">À revoir</span>' : ''}</div>`;
+  }
+  box.innerHTML = h;
+  box.querySelectorAll('.vs .q').forEach((el, i) => el.textContent = vs[i]);
+  bindLongPress(box, n);
+  focusPendingVerse();
+}
+
+/* ---------- Appui long / clic droit / clavier → menu contextuel ---------- */
+let lpCancel = () => {};
+window.addEventListener('scroll', () => lpCancel(), { passive: true });
+function bindLongPress(box, n) {
+  let lp = null;
+  const cancel = () => { if (lp) { clearTimeout(lp.t); lp.el.classList.remove('press'); lp = null; } };
+  box.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    const el = e.target.closest('.vs'); if (!el) return;
+    cancel();
+    lp = { el, x: e.clientX, y: e.clientY, t: setTimeout(() => {
+      if (!lp) return; lp.el.classList.remove('press'); lp.fired = true;
+      try { navigator.vibrate && navigator.vibrate(12); } catch (x) {}
+      openMenu(n, +el.dataset.v, el);
+    }, 480) };
+    el.classList.add('press');
+  });
+  box.addEventListener('pointermove', e => { if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 10) cancel(); });
+  box.addEventListener('pointerup', cancel);
+  box.addEventListener('pointercancel', cancel);
+  box.addEventListener('pointerleave', cancel);
+  lpCancel = cancel;
+  box.addEventListener('contextmenu', e => {
+    const el = e.target.closest('.vs'); if (!el) return;
+    e.preventDefault(); cancel();
+    if (menuFor !== rkey(n, +el.dataset.v)) openMenu(n, +el.dataset.v, el);
+  });
+  box.addEventListener('keydown', e => {
+    const el = e.target.closest('.vs'); if (!el) return;
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); openMenu(n, +el.dataset.v, el, true); }
+  });
+}
+let menuFor = null, menuAt = 0, menuEl = null;
+function openMenu(s, v, el, kb) {
+  const m = $('vmenu'), mem = isMem(s, v), rev = review.has(rkey(s, v));
+  menuFor = rkey(s, v); menuAt = Date.now(); menuEl = el;
+  m.innerHTML = `<div class="mh">${esc(S[s - 1].t)} · verset ${v}</div>
+    ${rev ? '<button type="button" role="menuitem" data-a="unrev">Retirer de « À revoir »</button>'
+      : mem ? '<button type="button" role="menuitem" class="gold" data-a="rev">À revoir</button>'
+      : '<p class="note">Ce verset n’est pas encore mémorisé.</p><button type="button" role="menuitem" data-a="mem">Marquer comme mémorisé</button>'}
+    <button type="button" role="menuitem" class="muted" data-a="close">Annuler</button>`;
+  m.hidden = false;
+  const r = el.getBoundingClientRect(), mh = m.offsetHeight, vh = innerHeight;
+  let top = r.top + 12; if (top + mh > vh - 90) top = Math.max(12, r.top - mh - 8); if (top < 12) top = 12;
+  m.style.top = top + 'px'; m.style.left = Math.max(16, (innerWidth - m.offsetWidth) / 2) + 'px';
+  m.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+    if (Date.now() - menuAt < 350) return; // ignore le relâchement du doigt qui a ouvert le menu
+    const a = b.dataset.a; closeMenu(true);
+    if (a === 'rev') { setReview(s, v, true); toast('Verset ' + v + ' ajouté à « À revoir »'); }
+    else if (a === 'unrev') { setReview(s, v, false); toast('Verset ' + v + ' retiré de « À revoir »'); }
+    else if (a === 'mem') { saveSurah(s, C.addRange(state[s] || [], v, v)); toast('Verset ' + v + ' mémorisé'); return; }
+    else return;
+    refreshVerse(s, v);
+  });
+  if (kb) m.querySelector('button').focus();
+}
+function closeMenu(keepFocus) {
+  const m = $('vmenu'); if (!m || m.hidden) return;
+  m.hidden = true; menuFor = null;
+  if (keepFocus && menuEl && menuEl.isConnected) menuEl.focus({ preventScroll: true });
+}
+function refreshVerse(s, v) { // met à jour un seul verset, sans recharger la page (garde la position)
+  const el = document.getElementById('v-' + v); if (!el) return;
+  const rev = review.has(rkey(s, v));
+  el.classList.toggle('rev', rev);
+  const tag = el.querySelector('.tag'); if (rev && !tag) el.insertAdjacentHTML('beforeend', '<span class="tag">À revoir</span>'); if (!rev && tag) tag.remove();
+  el.setAttribute('aria-label', 'Verset ' + v + (el.classList.contains('mem') ? ', mémorisé' : '') + (rev ? ', à revoir' : ''));
+}
+document.addEventListener('pointerdown', e => { const m = $('vmenu'); if (!m.hidden && !m.contains(e.target)) closeMenu(); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(true); });
+window.addEventListener('scroll', () => { if (Date.now() - menuAt > 400) closeMenu(); }, { passive: true });
+
+/* ---------- Rubrique « À revoir » ---------- */
+function renderReview() {
+  const keys = [...review].map(rsplit).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const groups = []; for (const [s, v] of keys) { let g = groups[groups.length - 1]; if (!g || g.s !== s) groups.push(g = { s, vs: [] }); g.vs.push(v); }
+  $('view').innerHTML = `
+    <h1>À revoir</h1>
+    <p class="muted" style="margin:0">${keys.length ? plural(keys.length, 'verset') + ' à retravailler · ils restent comptés comme mémorisés.' : 'Les versets que vous marquez apparaîtront ici.'}</p>
+    ${reviewMissing ? '<div class="warn">La table « hifz_a_revoir » n’existe pas encore dans Supabase : vos marquages sont gardés sur cet appareil et seront envoyés dès qu’elle sera créée.</div>' : ''}
+    ${keys.length ? groups.map(g => `<section class="rv-group"><h2><a href="#sourate-${g.s}">${g.s}. ${esc(S[g.s - 1].t)}</a><span class="ar">${esc(S[g.s - 1].ar)}</span></h2>
+      ${g.vs.map(v => `<div class="rv"><div class="top"><b>Verset ${v}</b>${isMem(g.s, v) ? '' : '<small class="muted">· n’est plus dans vos mémorisations</small>'}</div>
+        <div class="q" data-t="${g.s}:${v}"></div>
+        <div class="acts"><a class="btn" href="#sourate-${g.s}-${v}">Voir dans la sourate</a><button class="btn ghost danger" type="button" data-un="${g.s}:${v}">Retirer de la liste</button></div></div>`).join('')}</section>`).join('')
+      : '<div class="empty">Aucun verset à revoir.<br>Dans la fiche d’une sourate, faites un appui long sur un verset (clic droit sur ordinateur) puis choisissez « À revoir ».</div>'}`;
+  $('view').querySelectorAll('[data-t]').forEach(el => { const [s, v] = rsplit(el.dataset.t); el.textContent = quran ? quran[s - 1][v - 1] : '…'; });
+  $('view').querySelectorAll('[data-un]').forEach(b => b.onclick = () => {
+    const [s, v] = rsplit(b.dataset.un); setReview(s, v, false); renderReview();
+    toast(S[s - 1].t + ' ' + v + ' retiré de « À revoir »');
   });
 }
 
