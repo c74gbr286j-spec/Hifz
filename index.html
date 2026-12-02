@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="HIFZ">
+<meta name="theme-color" content="#0e5a4a">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<title>HIFZ حفظ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calme, sobre, intime — un carnet personnel, pas un tableau de bord
+   IDEA: la bande du Mushaf — 114 sourates côte à côte, chacune se remplit d'encre à mesure qu'on mémorise
+   PICTURE: la bande de 114 colonnes proportionnelles aux versets + la grille de versets de chaque sourate
+   COLOUR and TYPE: blanc, encre vert-noir, vert profond (ce qui grandit), or discret ; Amiri Quran pour le texte, Figtree pour l'interface
+   LAYOUT: une colonne de 760px max, barre d'onglets en bas sur téléphone, feuille modale pour ajouter */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d1311);--ink:light-dark(#16201c,#e6ece9);--mute:light-dark(#5d6a65,#93a29c);
+--pri:light-dark(#0e5a4a,#62c2a7);--pri-ink:light-dark(#ffffff,#08130f);--soft:light-dark(#eaf2ef,#16231f);
+--line:light-dark(#e3e8e6,#24312c);--card:light-dark(#ffffff,#121a17);--gold:light-dark(#a07b32,#d2ae66);--danger:light-dark(#a3302a,#f08a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,-apple-system,sans-serif;overflow-x:clip;padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+button,input,select{font:inherit;color:inherit}
+.wrap{max-width:760px;margin:0 auto;padding:0 max(18px,env(safe-area-inset-left))}
+header.top{padding:calc(14px + env(safe-area-inset-top)) 0 8px}
+.brand{display:flex;align-items:baseline;gap:12px}
+.brand b{font-weight:700;letter-spacing:.02em;font-size:22px}
+.brand .ar{font-family:Amiri,serif;font-size:30px;color:var(--pri);line-height:1}
+.sync{margin-left:auto;font-size:13px;color:var(--mute)}
+.ar{font-family:Amiri,serif;direction:rtl}
+.q{font-family:"Amiri Quran",Amiri,serif;direction:rtl;font-size:24px;line-height:2.1;text-align:right}
+h1{font-size:clamp(30px,7vw,44px);line-height:1.05;margin:18px 0 6px;text-wrap:balance}
+h2{font-size:19px;margin:30px 0 10px}
+.muted{color:var(--mute)}
+.hero-num{font-size:clamp(44px,13vw,72px);font-weight:700;line-height:1;color:var(--pri);font-variant-numeric:tabular-nums}
+.strip{display:flex;align-items:flex-end;gap:1px;height:76px;margin:18px 0 6px;direction:rtl}
+.strip i{display:block;height:100%;background:var(--soft);position:relative;border-radius:1px;cursor:pointer}
+.strip i u{position:absolute;inset:auto 0 0 0;background:var(--pri)}
+.strip i.full u{background:var(--gold)}
+.strip-legend{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:22px 0 4px}
+.stat{background:var(--soft);border-radius:14px;padding:12px 14px}
+.stat b{display:block;font-size:clamp(20px,6vw,26px);white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.2}
+.stat small{font-size:13px;color:var(--mute);line-height:1.3;display:block}
+.seg{display:inline-flex;background:var(--soft);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;padding:8px 14px;border-radius:999px;min-height:38px;cursor:pointer;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px #0002;font-weight:600}
+.list-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:30px 0 8px}
+.list-head h2{margin:0}
+.srow{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:14px 4px;border-bottom:1px solid var(--line);text-decoration:none;color:inherit}
+.srow:active{background:var(--soft)}
+.num{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.srow .name{font-weight:600}
+.srow .sub{font-size:13px;color:var(--mute)}
+.srow .ar{font-size:24px;text-align:right}
+.bar{grid-column:2/4;height:6px;background:var(--soft);border-radius:9px;overflow:hidden}
+.bar u{display:block;height:100%;background:var(--pri);border-radius:9px}
+.bar.full u{background:var(--gold)}
+.badge{display:inline-block;font-size:12px;font-weight:600;color:var(--gold);border:1px solid currentColor;border-radius:999px;padding:1px 8px;margin-left:6px;white-space:nowrap}
+.empty{padding:28px 18px;text-align:center;color:var(--mute);background:var(--soft);border-radius:16px;margin-top:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600;font-size:15px;text-decoration:none;color:inherit}
+.btn.pri{background:var(--pri);color:var(--pri-ink);border-color:var(--pri)}
+.btn.ghost{border-color:transparent;background:none}
+.btn.danger{color:var(--danger)}
+.btn:focus-visible,.srow:focus-visible,input:focus-visible,select:focus-visible,.seg button:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.fab{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:calc(84px + env(safe-area-inset-bottom));z-index:20;box-shadow:0 6px 20px #0e5a4a40;border-radius:999px;padding:0 22px;min-height:52px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:15;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs a{flex:0 1 200px;text-align:center;padding:12px 0 10px;text-decoration:none;color:var(--mute);font-size:13px;font-weight:600}
+nav.tabs a svg{display:block;margin:0 auto 2px;width:24px;height:24px}
+nav.tabs a[aria-current=page]{color:var(--pri)}
+.back{display:inline-flex;align-items:center;gap:4px;color:var(--mute);text-decoration:none;font-size:15px;min-height:44px}
+.shead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.shead .ar{font-size:clamp(40px,11vw,60px);line-height:1.2;color:var(--pri)}
+.grid{display:flex;flex-wrap:wrap;gap:3px;margin:16px 0}
+.grid i{width:14px;height:14px;border-radius:3px;background:var(--soft)}
+.grid i.on{background:var(--pri)}
+.grid.full i.on{background:var(--gold)}
+.ranges{list-style:none;padding:0;margin:0}
+.ranges li{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ranges li span{flex:1 1 150px;font-weight:600}.ranges li .btn{min-height:40px;padding:0 10px}
+.ranges li small{color:var(--mute);font-weight:400;margin-left:6px;white-space:nowrap}
+.search{position:relative;margin:18px 0 8px}
+.search input{width:100%;font-size:20px;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--card);direction:rtl;font-family:Amiri,serif;min-height:56px}
+.result{border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:12px 0;background:var(--card)}
+.result .meta{font-size:14px;color:var(--mute);display:flex;gap:6px 10px;flex-wrap:wrap}
+.result .meta b{color:var(--ink)}
+.result .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.result .mem{color:var(--pri);font-weight:600}
+.note{font-size:14px;color:var(--mute);margin:8px 0}
+.warn{background:light-dark(#fff4e0,#2a2112);color:light-dark(#6b4a10,#e8c98a);border-radius:12px;padding:10px 14px;font-size:14px;margin:10px 0}
+dialog{border:0;padding:0;background:var(--card);color:var(--ink);width:min(560px,100%);max-height:92dvh;border-radius:22px 22px 0 0;margin:auto auto 0;box-shadow:0 -10px 40px #0003}
+@media(min-width:620px){dialog{border-radius:22px;margin:auto}}
+dialog::backdrop{background:#0008}
+.sheet{padding:20px 20px calc(20px + env(safe-area-inset-bottom));overflow:auto;max-height:92dvh}
+.sheet h3{margin:0 0 14px;font-size:21px}
+label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
+select,.field{width:100%;min-height:50px;font-size:16px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.err{color:var(--danger);font-size:14px;min-height:20px;margin-top:10px}
+.preview{background:var(--soft);border-radius:12px;padding:6px 12px;margin-top:12px}
+.preview .q{font-size:19px;line-height:1.9}
+.preview small{display:block;color:var(--mute);font-size:12px;direction:ltr;text-align:left}
+.row{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:15px;opacity:0;transition:.25s;pointer-events:none;z-index:50;white-space:nowrap}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+footer{font-size:13px;color:var(--mute);margin:40px 0 10px}
+footer a{color:inherit}
+[hidden]{display:none!important}
+body.auth .fab,body.auth nav.tabs,body.auth #acct{display:none}
+.login{max-width:420px;margin:4vh auto 0}
+.links{display:flex;flex-direction:column;align-items:center;margin-top:10px}
+#acct{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#acct button{border:0;background:none;color:inherit;text-decoration:underline;cursor:pointer;padding:8px 0;font-size:13px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(min-width:900px){nav.tabs{top:0;bottom:auto;border-top:0;border-bottom:1px solid var(--line);justify-content:flex-end;padding-right:max(24px,calc(50vw - 380px))}nav.tabs a{flex:0 0 auto;padding:16px 14px}nav.tabs a svg{display:none}body{padding:56px 0 40px}.fab{bottom:28px}}
+</style>
+</head>
+<body class="auth">
+<nav class="tabs" aria-label="Navigation">
+  <a href="#suivi" data-tab="suivi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/></svg>Mon suivi</a>
+  <a href="#recherche" data-tab="recherche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>Recherche</a>
+</nav>
+<div class="wrap">
+  <header class="top"><div class="brand"><b>HIFZ</b><span class="ar">حفظ</span><span class="sync" id="sync"></span></div></header>
+  <div id="banner"></div>
+  <main id="view"><p class="muted">Chargement…</p></main>
+  <footer><div id="acct">Connectée : <span id="who"></span> · <button type="button" id="logout">Se déconnecter</button></div><p>Texte coranique : rasm uthmani de l'<a href="https://quranenc.com" rel="noopener">Encyclopédie du Noble Coran</a>, via le paquet <a href="https://github.com/risan/quran-json" rel="noopener">quran-json</a> (114 sourates, 6&nbsp;236 versets, numérotation Hafs). <span id="qstat"></span></p></footer>
+</div>
+<button class="btn pri fab" id="fab" type="button">+ Ajouter un passage</button>
+<dialog id="dlg"><form class="sheet" id="form" novalidate>
+  <h3 id="ftitle">Ajouter un passage</h3>
+  <label for="fs">Sourate</label><select id="fs"></select>
+  <div class="two">
+    <div><label for="fa">Premier verset</label><input class="field" id="fa" type="number" inputmode="numeric" min="1" step="1"></div>
+    <div><label for="fb">Dernier verset</label><input class="field" id="fb" type="number" inputmode="numeric" min="1" step="1"></div>
+  </div>
+  <p class="note" id="fhint"></p>
+  <button type="button" class="btn ghost" id="fall" style="padding:0;min-height:36px">Toute la sourate</button>
+  <div id="fprev"></div>
+  <div class="err" id="ferr" role="alert"></div>
+  <div class="row"><button type="button" class="btn ghost" id="fcancel">Annuler</button><button type="submit" class="btn pri" id="fsave">Enregistrer</button></div>
+</form></dialog>
+<div class="toast" id="toast" role="status"></div>
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script>
+{
+const C = window.HifzCore, S = C.SURAHS;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf = n => n.toLocaleString('fr-FR');
+const plural = (n, w) => nf(n) + ' ' + w + (n > 1 ? 's' : '');
+
+/* ---------- État ---------- */
+let state = {};            // { numSourate: [[a,b],...] }
+let db = null, col = null, showAll = false, lastQuery = '';
+let quran = null, index = null; // quran[s-1] = [texte v1, v2, ...]
+const writeQ = {};         // une écriture à la fois par document
+
+/* ---------- Texte coranique (source vérifiée, jamais généré) ---------- */
+const CFG = window.HIFZ_CONFIG || {};
+async function loadQuran() {
+  const r = await fetch(CFG.QURAN_URL);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const chapters = await r.json();
+  if (!Array.isArray(chapters) || chapters.length !== 114) throw new Error('structure inattendue');
+  let total = 0; const bad = [];
+  quran = chapters.map((c, i) => {
+    const vs = (c.verses || []).map(v => String(v.text || ''));
+    total += vs.length;
+    if (c.id !== i + 1 || vs.length !== S[i].v || c.total_verses !== S[i].v) bad.push(i + 1);
+    return vs;
+  });
+  if (bad.length || total !== 6236) throw new Error('vérification échouée (sourates ' + bad.join(', ') + ', total ' + total + ')');
+  const flat = []; quran.forEach((vs, i) => vs.forEach((t, j) => flat.push({ s: i + 1, a: j + 1, text: t })));
+  index = C.buildIndex(flat);
+  $('qstat').textContent = 'Vérifié au chargement : 114 sourates, ' + nf(total) + ' versets.';
+}
+const quranReady = loadQuran().catch(e => { quran = false; $('qstat').textContent = 'Texte coranique indisponible : ' + e.message; throw e; });
+quranReady.then(() => route(), () => route());
+
+/* ---------- Compte et sauvegarde (Supabase, table hifz_sourates) ---------- */
+let sb = null, uid = null, dirty = new Set(), flushing = null;
+const LS = () => 'hifz:v1:' + uid;
+function setSync(t) { $('sync').textContent = t; }
+function persistLocal() { try { localStorage.setItem(LS(), JSON.stringify({ state, dirty: [...dirty] })); } catch (e) {} }
+function loadLocal() {
+  try { const x = JSON.parse(localStorage.getItem(LS()) || 'null'); if (x) { state = cleanState(x.state || {}); dirty = new Set((x.dirty || []).map(Number)); } } catch (e) {}
+}
+function cleanRanges(n, list) {
+  const s = S[n - 1]; if (!s || !Array.isArray(list)) return [];
+  return C.normalize(list.map(r => [Math.max(1, Math.min(s.v, +r.a | 0)), Math.max(1, Math.min(s.v, +r.b | 0))]));
+}
+function cleanState(o) { const out = {}; for (const k in o) { const n = +k; const r = cleanRanges(n, (o[k] || []).map(x => Array.isArray(x) ? { a: x[0], b: x[1] } : x)); if (r.length) out[n] = r; } return out; }
+
+async function pull() {
+  if (!sb || !uid || !navigator.onLine) return;
+  const { data, error } = await sb.from(CFG.TABLE).select('sourate,plages');
+  if (error) { setSync('Erreur de lecture'); return; }
+  const remote = {};
+  for (const row of data || []) { const r = cleanRanges(+row.sourate, row.plages); if (r.length) remote[+row.sourate] = r; }
+  for (const n of dirty) { if (state[n]) remote[n] = state[n]; else delete remote[n]; } // modifications locales non encore envoyées : prioritaires
+  state = remote; persistLocal(); route();
+  setSync(dirty.size ? 'En attente…' : 'Synchronisé');
+}
+function flush() {
+  if (flushing) return flushing;
+  flushing = (async () => {
+    while (sb && uid && navigator.onLine && dirty.size) {
+      const n = dirty.values().next().value, ranges = state[n];
+      setSync('Enregistrement…');
+      const q = ranges && ranges.length
+        ? sb.from(CFG.TABLE).upsert({ user_id: uid, sourate: n, plages: ranges.map(([a, b]) => ({ a, b })), updated_at: new Date().toISOString() }, { onConflict: 'user_id,sourate' })
+        : sb.from(CFG.TABLE).delete().eq('user_id', uid).eq('sourate', n);
+      const { error } = await q;
+      if (error) { setSync('Non synchronisé'); toast('Échec de la synchronisation — vos données restent sur l’appareil'); break; }
+      if (state[n] === ranges) dirty.delete(n); // sinon modifiée entre-temps : on renverra
+      persistLocal();
+    }
+    if (!dirty.size) setSync(navigator.onLine ? 'Synchronisé' : 'Hors ligne');
+    else if (!navigator.onLine) setSync('Hors ligne · ' + dirty.size + ' en attente');
+  })().finally(() => { flushing = null; });
+  return flushing;
+}
+function saveSurah(n, ranges) {
+  ranges = C.normalize(ranges);
+  if (ranges.length) state[n] = ranges; else delete state[n];
+  dirty.add(n); persistLocal(); route();
+  flush();
+}
+window.addEventListener('online', () => flush().then(pull));
+window.addEventListener('offline', () => setSync('Hors ligne' + (dirty.size ? ' · ' + dirty.size + ' en attente' : '')));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && uid) flush().then(pull); });
+
+async function startSession(session) {
+  const id = session && session.user ? session.user.id : null;
+  if (id === uid) return;
+  uid = id; state = {}; dirty = new Set();
+  if (!uid) { renderLogin(); return; }
+  $('who').textContent = session.user.email || '';
+  loadLocal(); route();
+  setSync(navigator.onLine ? 'Connexion…' : 'Hors ligne');
+  await flush(); await pull();
+}
+async function initAuth() {
+  if (!CFG.SUPABASE_URL || /VOTRE-PROJET/.test(CFG.SUPABASE_URL)) {
+    $('view').innerHTML = '<div class="warn">Configuration manquante : renseignez SUPABASE_URL et SUPABASE_ANON_KEY dans le fichier config.js (voir le guide).</div>';
+    setSync(''); return;
+  }
+  try {
+    const { createClient } = await import(CFG.SUPABASE_JS);
+    // storageKey dédiée : la session HIFZ n'interfère jamais avec celle d'AKHAWAT
+    sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { storageKey: 'hifz-auth', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+  } catch (e) { setSync('Hors ligne'); $('view').innerHTML = '<div class="warn">Impossible de charger le module de connexion. Vérifiez votre connexion internet puis rouvrez l’application.</div>'; return; }
+  sb.auth.onAuthStateChange((ev, session) => {
+    if (ev === 'PASSWORD_RECOVERY') { renderNewPassword(); return; }
+    startSession(session);
+  });
+  const { data } = await sb.auth.getSession();
+  if (!data.session) renderLogin(); else startSession(data.session);
+}
+
+/* ---------- Écrans de connexion ---------- */
+let loginMode = 'login';
+function renderLogin(msg) {
+  document.body.classList.add('auth');
+  setSync('');
+  const signup = loginMode === 'signup';
+  $('view').innerHTML = `
+    <div class="login">
+      <div class="ar" style="font-size:72px;color:var(--pri);line-height:1.3;text-align:center">حفظ</div>
+      <h1 style="text-align:center;margin-top:0">${signup ? 'Créer un compte' : loginMode === 'reset' ? 'Mot de passe oublié' : 'Connexion'}</h1>
+      <p class="muted" style="text-align:center;margin:0 0 8px">${loginMode === 'reset' ? 'Vous recevrez un lien pour choisir un nouveau mot de passe.' : 'Avec le même compte que sur AKHAWAT.'}</p>
+      <form id="lf" novalidate>
+        <label for="le">Adresse e-mail</label><input class="field" id="le" type="email" autocomplete="email" inputmode="email" required>
+        ${loginMode === 'reset' ? '' : `<label for="lp">Mot de passe</label><input class="field" id="lp" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" required>`}
+        <div class="err" id="lerr" role="alert"></div>
+        <button class="btn pri" style="width:100%;margin-top:6px" type="submit">${signup ? 'Créer mon compte' : loginMode === 'reset' ? 'Envoyer le lien' : 'Se connecter'}</button>
+      </form>
+      <div class="links">
+        ${loginMode !== 'login' ? '<button class="btn ghost" type="button" data-m="login">Retour à la connexion</button>' : '<button class="btn ghost" type="button" data-m="reset">Mot de passe oublié ?</button>'}
+        ${CFG.ALLOW_SIGNUP && loginMode === 'login' ? '<button class="btn ghost" type="button" data-m="signup">Créer un compte</button>' : ''}
+      </div>
+    </div>`;
+  if (msg) $('lerr').textContent = msg;
+  $('view').querySelectorAll('[data-m]').forEach(b => b.onclick = () => { loginMode = b.dataset.m; renderLogin(); });
+  $('lf').onsubmit = async e => {
+    e.preventDefault();
+    const email = $('le').value.trim(), pw = $('lp') ? $('lp').value : '', err = $('lerr'), btn = e.submitter || $('lf').querySelector('button[type=submit]');
+    if (!/^\S+@\S+\.\S+$/.test(email)) { err.textContent = 'Adresse e-mail invalide.'; return; }
+    if (loginMode !== 'reset' && pw.length < 6) { err.textContent = 'Le mot de passe doit contenir au moins 6 caractères.'; return; }
+    btn.disabled = true; err.textContent = '';
+    try {
+      let res;
+      if (loginMode === 'reset') res = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+      else if (loginMode === 'signup') res = await sb.auth.signUp({ email, password: pw });
+      else res = await sb.auth.signInWithPassword({ email, password: pw });
+      if (res.error) throw res.error;
+      if (loginMode === 'reset') { err.style.color = 'var(--pri)'; err.textContent = 'Si un compte existe pour cette adresse, un e-mail vient d’être envoyé.'; }
+      else if (loginMode === 'signup' && !res.data.session) { err.style.color = 'var(--pri)'; err.textContent = 'Compte créé : confirmez votre adresse via l’e-mail reçu, puis connectez-vous.'; }
+    } catch (x) {
+      err.textContent = /invalid login/i.test(x.message || '') ? 'E-mail ou mot de passe incorrect.' : /fetch|network/i.test(x.message || '') ? 'Pas de connexion internet.' : 'Erreur : ' + (x.message || x);
+    } finally { btn.disabled = false; }
+  };
+}
+function renderNewPassword() {
+  document.body.classList.add('auth');
+  $('view').innerHTML = `<div class="login"><h1>Nouveau mot de passe</h1><form id="nf" novalidate>
+    <label for="np">Nouveau mot de passe</label><input class="field" id="np" type="password" autocomplete="new-password">
+    <div class="err" id="nerr" role="alert"></div><button class="btn pri" style="width:100%" type="submit">Enregistrer</button></form></div>`;
+  $('nf').onsubmit = async e => {
+    e.preventDefault(); const pw = $('np').value;
+    if (pw.length < 6) { $('nerr').textContent = 'Au moins 6 caractères.'; return; }
+    const { error } = await sb.auth.updateUser({ password: pw });
+    if (error) { $('nerr').textContent = 'Erreur : ' + error.message; return; }
+    toast('Mot de passe modifié'); location.hash = 'suivi'; route();
+  };
+}
+async function logout() {
+  if (dirty.size && !confirmLogout) { confirmLogout = true; toast(dirty.size + ' modification(s) pas encore synchronisée(s) — touchez encore pour confirmer'); setTimeout(() => confirmLogout = false, 4000); return; }
+  try { localStorage.removeItem(LS()); } catch (e) {}
+  await sb.auth.signOut(); uid = null; state = {}; dirty = new Set(); loginMode = 'login'; history.replaceState(null, '', location.pathname); renderLogin();
+}
+let confirmLogout = false;
+initAuth();
+
+/* ---------- Vues ---------- */
+function route() {
+  if (!uid) return;
+  document.body.classList.remove('auth');
+  const h = location.hash.slice(1) || 'suivi';
+  const m = /^sourate-(\d+)$/.exec(h);
+  document.querySelectorAll('nav.tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.tab === (m ? 'suivi' : h)));
+  if (m && S[+m[1] - 1]) renderSurah(+m[1]);
+  else if (h === 'recherche') renderSearch();
+  else renderHome();
+  document.querySelectorAll('nav.tabs a[aria-current]').forEach(a => a.setAttribute('aria-current', 'page'));
+}
+window.addEventListener('hashchange', () => { route(); window.scrollTo(0, 0); });
+
+function srow(st) {
+  return `<a class="srow" href="#sourate-${st.n}">
+    <span class="num">${st.n}</span>
+    <span><span class="name">${esc(st.t)}</span>${st.complete ? '<span class="badge">Sourate complète</span>' : ''}<br>
+    <span class="sub">${nf(st.done)} / ${plural(st.v, 'verset')} · ${C.fmtPct(st.pct)}</span></span>
+    <span class="ar">${esc(st.ar)}</span>
+    <span class="bar${st.complete ? ' full' : ''}"><u style="width:${st.pct}%"></u></span></a>`;
+}
+
+function renderHome() {
+  const g = C.globalStats(state);
+  const all = S.map(s => C.surahStats(state, s.n));
+  const shown = showAll ? all : all.filter(x => x.done);
+  $('view').innerHTML = `
+    <h1>Mon suivi</h1>
+    <div class="hero-num">${C.fmtPct(g.pct)}</div>
+    <div class="muted">du Coran mémorisé · ${plural(g.verses, 'verset')} sur 6&nbsp;236</div>
+    <div class="strip" aria-label="Progression par sourate, de la sourate 1 à 114">${all.map(x => `<i style="flex:${x.v} 1 0" class="${x.complete ? 'full' : ''}" data-n="${x.n}" title="${x.n}. ${esc(x.t)} — ${C.fmtPct(x.pct)}"><u style="height:${x.pct}%"></u></i>`).join('')}</div>
+    <div class="strip-legend"><span>114 · An-Nas</span><span>Al-Fatiha · 1</span></div>
+    <div class="stats">
+      <div class="stat"><b>${g.started}</b><small>sourate${g.started > 1 ? 's' : ''} commencée${g.started > 1 ? 's' : ''}</small></div>
+      <div class="stat"><b>${g.complete}</b><small>sourate${g.complete > 1 ? 's' : ''} complète${g.complete > 1 ? 's' : ''}</small></div>
+      <div class="stat"><b>${nf(g.verses)}</b><small>verset${g.verses > 1 ? 's' : ''} mémorisé${g.verses > 1 ? 's' : ''}</small></div>
+    </div>
+    <div class="list-head"><h2>Sourates</h2>
+      <div class="seg" role="group" aria-label="Filtre"><button type="button" data-all="0" aria-pressed="${!showAll}">Commencées</button><button type="button" data-all="1" aria-pressed="${showAll}">Toutes</button></div></div>
+    ${shown.length ? shown.map(srow).join('') : `<div class="empty">Aucun passage enregistré pour l’instant.<br>Touchez « Ajouter un passage » pour commencer, ou retrouvez un verset avec la recherche.</div>`}`;
+  $('view').querySelectorAll('[data-all]').forEach(b => b.onclick = () => { showAll = b.dataset.all === '1'; renderHome(); });
+  $('view').querySelectorAll('.strip i').forEach(i => i.onclick = () => location.hash = 'sourate-' + i.dataset.n);
+}
+
+function renderSurah(n) {
+  const st = C.surahStats(state, n);
+  const on = new Uint8Array(st.v + 1); st.ranges.forEach(([a, b]) => { for (let k = a; k <= b; k++) on[k] = 1; });
+  let cells = ''; for (let k = 1; k <= st.v; k++) cells += `<i class="${on[k] ? 'on' : ''}" title="Verset ${k}"></i>`;
+  $('view').innerHTML = `
+    <a class="back" href="#suivi">‹ Mon suivi</a>
+    <div class="shead"><div><h1 style="margin-top:4px">${esc(st.t)}</h1><div class="muted">Sourate ${n} · ${plural(st.v, 'verset')} au total</div></div>
+      <div class="ar">سورة ${esc(st.ar)}</div></div>
+    ${st.complete ? '<p><span class="badge" style="margin:0;font-size:14px">Sourate complète</span></p>' : ''}
+    <div class="stats">
+      <div class="stat"><b>${nf(st.done)}</b><small>mémorisé${st.done > 1 ? 's' : ''}</small></div>
+      <div class="stat"><b>${nf(st.left)}</b><small>restant${st.left > 1 ? 's' : ''}</small></div>
+      <div class="stat"><b>${C.fmtPct(st.pct)}</b><small>progression</small></div>
+    </div>
+    <div class="bar${st.complete ? ' full' : ''}" style="margin-top:14px;height:8px"><u style="width:${st.pct}%"></u></div>
+    <div class="grid${st.complete ? ' full' : ''}" aria-label="Carte des versets">${cells}</div>
+    <h2>Passages mémorisés</h2>
+    ${st.ranges.length ? `<ul class="ranges">${st.ranges.map(([a, b]) => `<li><span>${a === b ? 'Verset ' + a : 'Versets ' + a + ' à ' + b}<small>${plural(b - a + 1, 'verset')}</small></span>
+      <button class="btn ghost" type="button" data-edit="${a}-${b}">Modifier</button><button class="btn ghost danger" type="button" data-del="${a}-${b}">Supprimer</button></li>`).join('')}</ul>`
+      : '<div class="empty">Aucun passage mémorisé dans cette sourate.</div>'}
+    <div class="row" style="justify-content:flex-start"><button class="btn" type="button" id="addHere">+ Ajouter un passage dans ${esc(st.t)}</button></div>`;
+  $('addHere').onclick = () => openForm({ s: n });
+  $('view').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { const [a, z] = b.dataset.edit.split('-').map(Number); openForm({ s: n, a, b: z, edit: [a, z] }); });
+  $('view').querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+    if (b.dataset.sure) { const [a, z] = b.dataset.del.split('-').map(Number); saveSurah(n, C.removeRange(state[n] || [], a, z)); toast('Passage supprimé'); return; }
+    b.dataset.sure = '1'; b.textContent = 'Confirmer'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Supprimer'; } }, 4000);
+  });
+}
+
+function renderSearch() {
+  $('view').innerHTML = `
+    <h1>Retrouver un verset</h1>
+    <p class="muted" style="margin:0">Tapez quelques mots en arabe, avec ou sans harakât.</p>
+    <div class="search"><input id="q" type="search" lang="ar" dir="rtl" placeholder="اكتب بداية الآية…" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Recherche en arabe"></div>
+    <div id="res"></div>`;
+  const q = $('q'); q.value = lastQuery;
+  let t; q.oninput = () => { clearTimeout(t); t = setTimeout(() => { lastQuery = q.value; showResults(); }, 180); };
+  showResults();
+  if (!lastQuery && matchMedia('(min-width:900px)').matches) q.focus();
+}
+function isMem(s, a) { return (state[s] || []).some(([x, y]) => a >= x && a <= y); }
+function showResults() {
+  const res = $('res'); if (!res) return;
+  if (!index) { res.innerHTML = `<p class="note">${quran === null && !$('qstat').textContent.startsWith('Texte coranique indisponible') ? 'Chargement du texte coranique (≈ 1,5 Mo, une seule fois — ensuite disponible hors ligne)…' : 'Le texte coranique n’a pas pu être chargé. Vérifiez la connexion puis rechargez la page.'}</p>`; return; }
+  const ref = /^\s*(\d{1,3})\s*[:.\s]\s*(\d{1,3})\s*$/.exec(lastQuery);
+  let hits;
+  if (ref) { const s = +ref[1], a = +ref[2]; hits = S[s - 1] && a >= 1 && a <= S[s - 1].v ? [{ s, a, text: quran[s - 1][a - 1] }] : []; }
+  else hits = C.search(index, lastQuery);
+  if (!lastQuery.trim()) { res.innerHTML = '<p class="note">Astuce : vous pouvez aussi taper une référence comme 75:19.</p>'; return; }
+  if (!hits.length) { res.innerHTML = '<div class="empty">Aucun verset trouvé. Essayez avec moins de mots ou un autre passage du verset.</div>'; return; }
+  res.innerHTML = `<p class="note">${plural(hits.length, 'résultat')}${hits.length >= 40 ? ' (les 40 plus pertinents)' : ''}</p>` + hits.map(v => {
+    const s = S[v.s - 1];
+    return `<div class="result"><div class="q"></div>
+      <div class="meta"><b>${esc(s.t)}</b><span class="ar">${esc(s.ar)}</span><span>sourate ${v.s}</span><span>verset ${v.a}</span><span>juz ${C.juzOf(v.s, v.a)}</span>${isMem(v.s, v.a) ? '<span class="mem">✓ mémorisé</span>' : ''}</div>
+      <div class="acts"><button class="btn pri" type="button" data-add="${v.s}-${v.a}">Ajouter à mes mémorisations</button><a class="btn" href="#sourate-${v.s}">Voir la sourate</a></div></div>`;
+  }).join('');
+  res.querySelectorAll('.result .q').forEach((el, i) => el.textContent = hits[i].text);
+  res.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const [s, a] = b.dataset.add.split('-').map(Number); openForm({ s, a, b: a, fromSearch: true }); });
+}
+
+/* ---------- Formulaire ---------- */
+const dlg = $('dlg'), fs = $('fs'), fa = $('fa'), fb = $('fb');
+fs.innerHTML = S.map(s => `<option value="${s.n}">${s.n}. ${esc(s.t)} — ${esc(s.ar)} (${s.v} v.)</option>`).join('');
+let editing = null;
+function openForm(o = {}) {
+  editing = o.edit || null;
+  fs.value = o.s || (location.hash.match(/sourate-(\d+)/) || [])[1] || 1;
+  fs.disabled = !!editing;
+  fa.value = o.a || ''; fb.value = o.b || '';
+  $('ftitle').textContent = editing ? 'Modifier le passage' : 'Ajouter un passage';
+  $('ferr').textContent = '';
+  formChanged();
+  if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+  if (!o.a) setTimeout(() => (o.s ? fa : fs).focus(), 50);
+}
+function closeForm() { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); }
+function formChanged() {
+  const s = S[fs.value - 1]; fa.max = fb.max = s.v;
+  $('fhint').textContent = `${s.t} compte ${plural(s.v, 'verset')}.`;
+  const a = parseInt(fa.value, 10), b = parseInt(fb.value, 10), p = $('fprev'); p.innerHTML = '';
+  if (!quran) return;
+  const add = (k, lbl) => { if (k >= 1 && k <= s.v) { const d = document.createElement('div'); d.className = 'preview'; d.innerHTML = '<small></small><div class="q"></div>'; d.firstChild.textContent = lbl + ' — verset ' + k; d.lastChild.textContent = quran[s.n - 1][k - 1]; p.appendChild(d); } };
+  if (a) add(a, 'Début'); if (b && b !== a) add(b, 'Fin');
+}
+fs.onchange = fa.oninput = fb.oninput = () => { $('ferr').textContent = ''; formChanged(); };
+$('fall').onclick = () => { fa.value = 1; fb.value = S[fs.value - 1].v; formChanged(); };
+$('fcancel').onclick = closeForm;
+dlg.addEventListener('click', e => { if (e.target === dlg) closeForm(); });
+$('fab').onclick = () => openForm();
+$('form').onsubmit = e => {
+  e.preventDefault();
+  const n = +fs.value, a = Number(fa.value), b = Number(fb.value || fa.value);
+  if (fa.value === '') { $('ferr').textContent = 'Indiquez le premier verset.'; return; }
+  const err = C.validate(n, a, b); if (err) { $('ferr').textContent = err; return; }
+  const cur = state[n] || [];
+  const before = C.countVerses(cur);
+  const next = editing ? C.editRange(cur, editing[0], editing[1], a, b) : C.addRange(cur, a, b);
+  saveSurah(n, next); closeForm();
+  const gained = C.countVerses(next) - before;
+  toast(editing ? 'Passage modifié' : gained > 0 ? `${S[n - 1].t} ${a}–${b} enregistré (+${gained})` : 'Déjà mémorisé — rien à ajouter');
+};
+$('logout').onclick = () => logout();
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+let tt; function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); }
+
+}
+</script>
+</body>
+</html>
